@@ -100,6 +100,13 @@ function Console(props: { runner: Runner }) {
     });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
+    // (Ctrl+C with text selected copies it, as Ctrl+Shift+C does; without, it goes to the machine's console)
+    terminal.attachCustomKeyEventHandler((e) => {
+      const copy = e.type === "keydown" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c";
+      if (!copy || !terminal.hasSelection()) return !(copy && e.shiftKey);
+      void navigator.clipboard.writeText(terminal.getSelection()).catch(() => {});
+      return false;
+    });
     terminal.open(host);
     fit.fit();
     const hide = props.runner.show(terminal);
@@ -111,7 +118,37 @@ function Console(props: { runner: Runner }) {
       terminal.dispose();
     };
   });
-  return <div class="console" ref={host} />;
+  const [copied, setCopied] = createSignal(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.runner.consoleText());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (e) {
+      alert(message(e));
+    }
+  };
+  return (
+    <div class="console-box">
+      <div class="console" ref={host} />
+      <div class="console-tools">
+        <button class="btn small" data-testid="console-copy" title={t("console.copyHelp")} onClick={() => void copy()}>
+          {copied() ? t("console.copied") : t("console.copy")}
+        </button>
+        <button
+          class="btn small"
+          onClick={() =>
+            download(
+              new Blob([props.runner.consoleText()], { type: "text/plain" }),
+              `${props.runner.config.label || "server"}-console.txt`,
+            )
+          }
+        >
+          {t("console.save")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** A line typed to the server's console (Factorio's commands: /help, /promote NAME, a chat message...). */

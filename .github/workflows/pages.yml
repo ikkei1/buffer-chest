@@ -36,8 +36,22 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
 
+      # The image is built again only when its sources change: a disk made over the published image needs the very same
+      # bytes (a Docker build makes other bytes each time), so the published one is kept when its sources are these.
       - name: Disk image
-        run: sh image/build.sh
+        env:
+          SOURCE: ${{ hashFiles('image/Dockerfile', 'image/build.sh', 'image/.dockerignore', 'image/rootfs/**') }}
+          SITE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          mkdir -p image/out
+          live=$(curl -fsS "$SITE/image/bufferchest-x86_64.qcow2.json" || true)
+          if [ -n "$live" ] && [ "$(echo "$live" | jq -r .source)" = "$SOURCE" ] \
+            && curl -fsS -o image/out/bufferchest-x86_64.qcow2 "$SITE/image/bufferchest-x86_64.qcow2" \
+            && echo "$(echo "$live" | jq -r .sha256)  image/out/bufferchest-x86_64.qcow2" | sha256sum -c -; then
+            echo "the published image is built from these sources: kept"
+          else
+            sh image/build.sh
+          fi
 
       - name: Page
         working-directory: web
@@ -45,12 +59,13 @@ jobs:
           BUFFERCHEST_BASE: ${{ steps.pages.outputs.base_path }}/
           VITE_BUFFERCHEST_EDGE: ${{ vars.BUFFERCHEST_EDGE }}
           VITE_BUFFERCHEST_ISSUES: ${{ vars.BUFFERCHEST_ISSUES }}
+          SOURCE: ${{ hashFiles('image/Dockerfile', 'image/build.sh', 'image/.dockerignore', 'image/rootfs/**') }}
         run: |
           npm ci
           npm run check
           npm run build
-          mkdir -p dist/image
-          cp ../image/out/bufferchest-x86_64.qcow2 dist/image/
+          # (the image, and its parts for the service worker: GitHub Pages compresses what it serves, ranges too)
+          node scripts/image-parts.mjs ../image/out/bufferchest-x86_64.qcow2 dist/image "$SOURCE"
           ls -la dist dist/image
 
       - uses: actions/upload-pages-artifact@v3

@@ -58,6 +58,10 @@ const en = {
   "tab.files": "Files",
   "console.placeholder": "A command (/help, /promote NAME) or a chat message",
   "console.send": "Send",
+  "console.copy": "Copy log",
+  "console.copied": "Copied",
+  "console.copyHelp": "Copy everything the console said. To copy a part, select it and press Ctrl+C.",
+  "console.save": "Save log",
 
   "detail.map": "Making the map…",
   "detail.importing": "Putting the map in place…",
@@ -253,6 +257,10 @@ const ja: Record<Key, string> = {
   "tab.files": "ファイル",
   "console.placeholder": "コマンド（/help、/promote 名前）かチャット",
   "console.send": "送信",
+  "console.copy": "ログをコピー",
+  "console.copied": "コピーしました",
+  "console.copyHelp": "コンソールの出力をすべてコピーします。一部だけなら、選択して Ctrl+C を押してください。",
+  "console.save": "ログを保存",
 
   "detail.map": "マップを作成中…",
   "detail.importing": "マップを入れ替え中…",

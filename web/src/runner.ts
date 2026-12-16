@@ -176,6 +176,18 @@ export class Runner {
     }
   }
 
+  /** What the console said (as much as is kept), as plain text: its colours and other escapes taken out. */
+  consoleText(): string {
+    const all = new Uint8Array(this.historyBytes);
+    let at = 0;
+    for (const piece of this.history) (all.set(piece, at), (at += piece.length));
+    return new TextDecoder()
+      .decode(all)
+      .replace(/\x1b\[[0-?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[@-Z\\-_]/g, "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "");
+  }
+
   /** Show the console in `terminal` (what it said so far first); returns a function that hides it. */
   show(terminal: TerminalLike): () => void {
     for (const piece of this.history) terminal.write(piece);

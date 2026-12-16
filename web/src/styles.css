@@ -601,6 +601,26 @@ select:focus {
   border-bottom-color: var(--accent);
 }
 
+.console-box {
+  position: relative;
+}
+
+.console-tools {
+  position: absolute;
+  top: 8px;
+  right: 22px;
+  display: flex;
+  gap: 6px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+  z-index: 5;
+}
+
+.console-box:hover .console-tools,
+.console-tools:focus-within {
+  opacity: 1;
+}
+
 .console {
   height: 420px;
   background: #0e1013;

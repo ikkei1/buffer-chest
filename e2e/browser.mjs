@@ -6,7 +6,7 @@
 // address), starts again (the same address, answered), and is deleted. Prints `RESULT {...}`.
 //
 // SITE=pages: the built site as GitHub Pages serves it (e2e/pages-server.mjs: under /bufferchest/, no isolation
-// headers, 404.html at other paths) in place of the dev server. The page is opened at a path of its own (the 404 page),
+// headers, 404.html at other paths, ranges of the gzip) in place of the dev server. The page is opened at a path of its own (the 404 page),
 // isolated by its service worker, and given the edge in its Settings (the build names none); no benchmarks.
 //
 //   node e2e/browser.mjs      (HOLD=1: keep the server running until Ctrl+C, to join it with a real client; HEADED=1:
@@ -57,7 +57,11 @@ if (PAGES) {
     stdio: "ignore",
     env: { ...process.env, BUFFERCHEST_BASE: BASE, VITE_BUFFERCHEST_EDGE: "", VITE_BUFFERCHEST_PLAYER_HOST: "" },
   });
-  site = await servePages({ dir: dist, base: BASE, extra: { "image/": `${root}image/out` }, port: DEV });
+  // (the image and its parts, as the workflow publishes them)
+  execFileSync(process.execPath, [`${root}web/scripts/image-parts.mjs`, `${root}image/out/bufferchest-x86_64.qcow2`, `${dist}/image`], {
+    stdio: "ignore",
+  });
+  site = await servePages({ dir: dist, base: BASE, port: DEV });
 } else {
   vite = spawn("npx", ["vite", "--port", String(DEV), "--strictPort"], {
     cwd: `${root}web`,
@@ -104,7 +108,7 @@ const browser = await chromium.launch({
   headless: process.env.HEADED !== "1",
   executablePath: process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe",
 });
-const context = await browser.newContext({ acceptDownloads: true });
+const context = await browser.newContext({ acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
 const page = await context.newPage();
 const pageLog = [];
 page.on("console", (m) => pageLog.push(`${m.type()}: ${m.text()}`.slice(0, 300)));
@@ -220,6 +224,12 @@ try {
   say(`running at ${address} (${result.version}) after ${result.firstStart.total} s: ${JSON.stringify(result.firstStart)}`);
   result.answer = await knock(address);
   say(`a connection request to ${address}: ${result.answer} bytes back`);
+
+  // the console's log, copied
+  await page.getByTestId("console-copy").click();
+  const log = await page.evaluate(() => navigator.clipboard.readText());
+  result.consoleCopy = { chars: log.length, inGame: /to\(InGame\)/.test(log), escapes: /\x1b/.test(log) };
+  say(`the console's log copied: ${JSON.stringify(result.consoleCopy)}`);
 
   // the map exported from the page (the server saves it first)
   await page.getByTestId("tab-map").click();
