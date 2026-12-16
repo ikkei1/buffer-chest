@@ -44,7 +44,7 @@ const en = {
   "server.settings": "Settings",
   "server.delete": "Delete",
   "server.firstStart":
-    "The first start downloads Factorio (about 70 MB) and makes the map: a few minutes. Later starts take about a minute.",
+    "The first start downloads Factorio (about 70 MB) and makes the map: a minute or two. Later starts take about 30 seconds.",
   "server.address": "Address",
   "server.addressHint": "In Factorio: Multiplayer → Connect to address",
   "server.addressLater": "The address is given at the first start.",
@@ -187,7 +187,7 @@ const en = {
     "In Servers, choose New server. Pick the version (the latest stable one is usually right), whether Space Age is on, and the map. The server starts at once.",
   "guide.step2Title": "2. Wait for it to run",
   "guide.step2":
-    "The first start downloads Factorio and makes the map: a few minutes. When the state says Running, the server is ready.",
+    "The first start downloads Factorio and makes the map: a minute or two (later starts, about 30 seconds). When the state says Running, the server is ready.",
   "guide.step3Title": "3. Share the address",
   "guide.step3": "Copy the address shown under Address (it ends in a port number, such as :34200) and send it to your friends.",
   "guide.step4Title": "4. Join from Factorio",
@@ -196,10 +196,17 @@ const en = {
   "guide.saveTitle": "Your map",
   "guide.save":
     "The map is saved in this browser. Export it from the server's Map tab to keep a copy or to play it in single player. To play a map you already have, use the save there too.",
+  "guide.edgeTitle": "The edge (the relay players come through)",
+  "guide.edge1":
+    "Players cannot reach a browser tab directly, so they come through a relay called the edge. The header says whether this page is connected to one.",
+  "guide.edge2":
+    "If this site has no edge, the page looks for one on your own computer. To run one there, see the README. Then, in Settings → Edge, set Host players type to that computer's address on the network (such as 192.168.1.10).",
   "guide.troubleTitle": "If someone cannot join",
   "guide.trouble1": "Check that the server says Running, and that the address includes the port.",
   "guide.trouble2": "Their Factorio must be the server's version (shown under the server's name), with the same mods.",
   "guide.trouble3": "Mismatched mods: Factorio offers to sync them when joining. Accept, then join again.",
+  "guide.trouble4":
+    "Factorio says the address is not valid: the address ends in .localhost, which Factorio cannot look up. Set Host players type in Settings → Edge (see The edge).",
 };
 
 type Key = keyof typeof en;
@@ -245,7 +252,7 @@ const ja: Record<Key, string> = {
   "server.settings": "設定",
   "server.delete": "削除",
   "server.firstStart":
-    "初回は Factorio のダウンロード（約 70 MB）とマップの作成で数分かかります。2 回目からは 1 分ほどです。",
+    "初回は Factorio のダウンロード（約 70 MB）とマップの作成で 1〜2 分かかります。2 回目からは 30 秒ほどです。",
   "server.address": "アドレス",
   "server.addressHint": "Factorio で：マルチプレイ → アドレスに接続",
   "server.addressLater": "アドレスは初回の起動で決まります。",
@@ -389,7 +396,8 @@ const ja: Record<Key, string> = {
   "guide.step1":
     "「サーバー」で「新しいサーバー」を選びます。バージョン（ふつうは最新の安定版）、Space Age の有無、マップを決めると、すぐに起動します。",
   "guide.step2Title": "2. 稼働するまで待つ",
-  "guide.step2": "初回は Factorio のダウンロードとマップの作成で数分かかります。状態が「稼働中」になれば準備完了です。",
+  "guide.step2":
+    "初回は Factorio のダウンロードとマップの作成で 1〜2 分かかります（2 回目からは 30 秒ほど）。状態が「稼働中」になれば準備完了です。",
   "guide.step3Title": "3. アドレスを伝える",
   "guide.step3": "「アドレス」に表示されたアドレス（:34200 のようにポート番号で終わります）をコピーして、友だちに送ります。",
   "guide.step4Title": "4. Factorio から参加する",
@@ -398,10 +406,17 @@ const ja: Record<Key, string> = {
   "guide.saveTitle": "マップについて",
   "guide.save":
     "マップはこのブラウザに保存されます。サーバーの「マップ」タブから書き出すと、控えにしたりシングルプレイで遊んだりできます。手持ちのマップで遊ぶときも、同じタブでセーブを使ってください。",
+  "guide.edgeTitle": "エッジ（プレイヤーが通る中継）",
+  "guide.edge1":
+    "プレイヤーはブラウザのタブに直接つなげないので、エッジという中継を通ります。画面の右上に、エッジにつながっているかが出ます。",
+  "guide.edge2":
+    "このサイトにエッジがない場合、ページは自分のパソコン上のエッジを探します。動かし方は README を見てください。そのあと「設定 → エッジ」の「プレイヤーが入力するホスト」に、そのパソコンのネットワーク上のアドレス（例：192.168.1.10）を入れます。",
   "guide.troubleTitle": "参加できないとき",
   "guide.trouble1": "サーバーが「稼働中」か、アドレスにポート番号まで入っているかを確かめてください。",
   "guide.trouble2": "プレイヤーの Factorio は、サーバーと同じバージョン（サーバー名の下に表示）で、同じ Mod が必要です。",
   "guide.trouble3": "Mod が合わないときは、参加時に Factorio が同期を勧めます。受け入れてから、もう一度参加してください。",
+  "guide.trouble4":
+    "「有効なアドレスではない」と言われるとき：アドレスが .localhost で終わっていて、Factorio が引けません。「設定 → エッジ」で「プレイヤーが入力するホスト」を入れてください（「エッジ」の項）。",
 };
 
 const dictionaries: Record<Lang, Record<Key, string>> = { en, ja };
