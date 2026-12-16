@@ -1,0 +1,9 @@
+{
+  "name": "bc-stress",
+  "version": "0.1.0",
+  "title": "Buffer Chest stress factory",
+  "author": "Buffer Chest",
+  "factorio_version": "2.1",
+  "dependencies": ["base"],
+  "description": "Builds a grid of assembling machines fed by infinity chests on a new map, for benchmarks."
+}

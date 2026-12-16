@@ -1,0 +1,37 @@
+# Buffer Chest
+
+Factorio servers in a browser tab (being tested). A server runs in a [Tidemark](https://github.com/tidemarksh/tidemark)
+light machine (x86-64 Linux, in the page), and players join it with their usual Factorio client through one relay
+(the edge). Not affiliated with Wube Software; Factorio is theirs, and the server is downloaded from factorio.com.
+
+Based on [Shulker](https://github.com/MuNeNiCK/shulker) (Minecraft servers in a browser tab, MIT OR Apache-2.0).
+
+The plan and each phase's results are in [docs/plan-ja.md](docs/plan-ja.md) (Japanese).
+
+## Layout
+
+| Directory | What |
+| --------- | ---- |
+| `image/`  | the servers' one disk image: Debian 13 and the scripts that install and run Factorio's headless server |
+| `edge/`   | the relay (Rust): the tabs' tunnels, the servers' way out (Wisp, an allow list), players' UDP by port |
+| `web/`    | the page (Vite, Solid): servers made, run and joined from this browser |
+| `e2e/`    | measurements and tests (Node.js with Tidemark's SDK; the page in Chrome through Playwright) |
+
+## Building
+
+```sh
+sh image/build.sh                                        # image/out/bufferchest-x86_64.qcow2 (needs Docker)
+(cd e2e && npm install)
+node --experimental-wasm-jspi e2e/phase0.mjs             # install, make a map, benchmark, start, stop
+HOLD=1 node --experimental-wasm-jspi e2e/phase0.mjs      # ... and keep it: join at localhost:34300
+sh e2e/native-bench.sh 2.1.25                            # the same benchmark on this computer (Linux or WSL)
+sh e2e/stress/make-save.sh && node --experimental-wasm-jspi e2e/stress-bench.mjs   # a big factory
+(cd edge && cargo build --release)                       # the edge (Linux or WSL)
+(cd web && npm install && npm run dev)                   # the page, its edge at ws://127.0.0.1:8787 (VITE_BUFFERCHEST_EDGE)
+node --experimental-wasm-jspi e2e/edge.mjs               # the edge end to end (WSL), a server in Node.js behind it
+node e2e/browser.mjs                                     # the page end to end in Chrome: make, run, join, benchmark, stop
+```
+
+## License
+
+MIT or Apache-2.0, at your option.

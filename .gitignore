@@ -1,0 +1,6 @@
+node_modules/
+image/out/
+e2e/out/
+*.qcow2
+web/public-dev/
+web/dist/

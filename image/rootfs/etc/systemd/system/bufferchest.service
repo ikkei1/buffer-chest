@@ -1,0 +1,24 @@
+[Unit]
+Description=Buffer Chest: the Factorio server /etc/bufferchest/server.env names
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/bufferchest/server.env
+
+[Service]
+Type=exec
+ExecStart=/opt/bufferchest/bin/bufferchest-run
+# (save the map, then quit; time for the save)
+ExecStop=/opt/bufferchest/bin/bufferchest-cmd --stop 600
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutStartSec=infinity
+TimeoutStopSec=660
+Restart=no
+LimitNOFILE=65536
+# its console is the machine's: the page's terminal
+StandardInput=null
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/hvc0
+
+# (not started with the machine: the page starts it, once it has written the settings)

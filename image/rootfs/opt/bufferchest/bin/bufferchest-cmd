@@ -1,0 +1,21 @@
+#!/bin/bash
+# bufferchest-cmd LINE...      a line to the server's console, as if typed there
+# bufferchest-cmd --stop [S]   quit (/quit, which saves the map first), then wait up to S seconds (600) for the
+#                              server to end
+set -euo pipefail
+FIFO=/run/bufferchest/console
+
+if [ "${1:-}" = --stop ]; then
+  limit=${2:-600}
+  pid=${MAINPID:-$(systemctl show -p MainPID --value bufferchest 2>/dev/null || echo 0)}
+  [ -p "$FIFO" ] && [ "${pid:-0}" != 0 ] || exit 0
+  printf '/quit\n' >"$FIFO"
+  for _ in $(seq 1 "$limit"); do
+    kill -0 "$pid" 2>/dev/null || exit 0
+    sleep 1
+  done
+  exit 1
+fi
+
+[ -p "$FIFO" ] || { echo "the server is not running" >&2; exit 1; }
+printf '%s\n' "$*" >"$FIFO"

@@ -1,0 +1,79 @@
+#!/bin/bash
+# bufferchest-run: the Factorio server /etc/bufferchest/server.env names, in the foreground. Installs it first if it
+# is not yet (bufferchest-install), applies the page's settings, makes the map at the first start, and runs it with its
+# console on the machine's console (hvc0): what it prints is the page's terminal, and a line typed there goes to it
+# through a FIFO, which bufferchest-cmd also writes to. Run by bufferchest.service.
+#
+#   BUFFERCHEST_SPACE_AGE  true | false: the expansion's mods (space-age, quality, recycler, elevated-rails) on or
+#                          off
+#   BUFFERCHEST_PRESET     the map's preset (rich-resources, death-world, ...), at its first start only
+#   BUFFERCHEST_SEED       the map's seed (a number), at its first start only
+#
+# The page's files, each optional: /etc/bufferchest/server-settings.json (the server's settings),
+# server-adminlist.json (its admins), map-gen-settings.json and map-settings.json (the map, at its first start only).
+set -euo pipefail
+
+SRV=/srv/bufferchest
+GAME=$SRV/factorio
+STATE=$SRV/.bufferchest
+FIFO=/run/bufferchest/console
+SAVE=$GAME/saves/world.zip
+PORT=34197
+# shellcheck disable=SC1091
+. /etc/bufferchest/server.env
+
+as_server() { setpriv --reuid=factorio --regid=factorio --init-groups -- env HOME="$SRV" "$@"; }
+
+mkdir -p "$SRV" "$STATE" /run/bufferchest
+# (files the page wrote through the guest agent are root's)
+find "$SRV" -xdev \! -user factorio -exec chown factorio:factorio {} + 2>/dev/null || true
+cd "$SRV"
+as_server /opt/bufferchest/bin/bufferchest-install
+# shellcheck disable=SC1091
+. "$STATE/launch.env"
+cd "$GAME"
+mkdir -p saves mods
+
+page() { [ -f "/etc/bufferchest/$1" ] && install -o factorio -g factorio -m 0644 "/etc/bufferchest/$1" "$2"; }
+page server-settings.json server-settings.json || true
+[ -f server-settings.json ] || install -o factorio -g factorio -m 0644 data/server-settings.example.json server-settings.json
+page server-adminlist.json server-adminlist.json || true
+[ -f server-adminlist.json ] || { echo '[]' >server-adminlist.json; chown factorio:factorio server-adminlist.json; }
+
+# The expansion's mods: on or off as the page says; the rest of mod-list.json stays as it is
+if [ -n "${BUFFERCHEST_SPACE_AGE:-}" ]; then
+  [ -f mods/mod-list.json ] || echo '{"mods":[{"name":"base","enabled":true}]}' >mods/mod-list.json
+  jq --argjson on "$BUFFERCHEST_SPACE_AGE" '
+    .mods |= (map(select(.name as $n | ["elevated-rails","recycler","quality","space-age"] | index($n) | not))
+              + [{"name":"elevated-rails","enabled":$on},{"name":"recycler","enabled":$on},{"name":"quality","enabled":$on},
+                 {"name":"space-age","enabled":$on}])' mods/mod-list.json >mods/mod-list.json.new
+  mv mods/mod-list.json.new mods/mod-list.json
+fi
+chown -R factorio:factorio "$GAME/mods" "$GAME/saves"
+
+if [ ! -f "$SAVE" ]; then
+  args=(--create "$SAVE")
+  page map-gen-settings.json map-gen-settings.json && args+=(--map-gen-settings map-gen-settings.json)
+  page map-settings.json map-settings.json && args+=(--map-settings map-settings.json)
+  if [[ "${BUFFERCHEST_PRESET:-}" =~ ^[a-z-]+$ ]] && [ "$BUFFERCHEST_PRESET" != default ]; then
+    args+=(--preset "$BUFFERCHEST_PRESET")
+  fi
+  [[ "${BUFFERCHEST_SEED:-}" =~ ^[0-9]+$ ]] && args+=(--map-gen-seed "$BUFFERCHEST_SEED")
+  printf '\033[36m[bufferchest]\033[0m making the map\n'
+  as_server bin/x64/factorio "${args[@]}"
+fi
+
+# The console: a FIFO the server reads, held open here so that it never sees its input end; the machine's console
+# (in its own line mode, which echoes and edits the line) is copied into it.
+rm -f "$FIFO"
+mkfifo -m 0600 "$FIFO"
+chown factorio:factorio "$FIFO"
+exec 3<>"$FIFO"
+if [ -c /dev/hvc0 ]; then
+  stty -F /dev/hvc0 sane 2>/dev/null || true
+  cat /dev/hvc0 >&3 &
+fi
+printf '\033[36m[bufferchest]\033[0m starting Factorio %s\n' "$BUFFERCHEST_INSTALLED_VERSION"
+exec setpriv --reuid=factorio --regid=factorio --init-groups -- env HOME="$SRV" \
+  bin/x64/factorio --start-server "$SAVE" --server-settings server-settings.json \
+  --server-adminlist server-adminlist.json --port "$PORT" <&3

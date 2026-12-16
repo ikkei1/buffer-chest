@@ -1,0 +1,55 @@
+#!/bin/bash
+# bufferchest-install: puts the Factorio headless server that /etc/bufferchest/server.env names into
+# /srv/bufferchest/factorio, once (again when the version changes).
+#
+#   BUFFERCHEST_VERSION  stable | experimental | a version (2.1.25)
+#
+# The server comes from factorio.com (not in the image: it is Wube's), checked against factorio.com's own sha256 list,
+# and kept in /var/cache/bufferchest. Saves, mods and settings stay when the version changes: only bin/ and data/ are
+# replaced. What it installed goes to /srv/bufferchest/.bufferchest/launch.env (bufferchest-run reads it).
+set -euo pipefail
+
+SRV=/srv/bufferchest
+GAME=$SRV/factorio
+STATE=$SRV/.bufferchest
+CACHE=/var/cache/bufferchest
+UA="bufferchest/0.1"
+# shellcheck disable=SC1091
+[ -f /etc/bufferchest/server.env ] && . /etc/bufferchest/server.env
+WANT=${BUFFERCHEST_VERSION:-stable}
+
+say() { printf '\033[36m[bufferchest]\033[0m %s\n' "$*"; }
+die() { printf '\033[31m[bufferchest] %s\033[0m\n' "$*" >&2; exit 1; }
+get() { curl -fsSL --retry 3 --retry-delay 2 -A "$UA" "$@"; }
+
+mkdir -p "$STATE" "$CACHE"
+
+case "$WANT" in
+  stable | experimental)
+    version=$(get https://factorio.com/api/latest-releases | jq -r --arg c "$WANT" '.[$c].headless')
+    [ -n "$version" ] && [ "$version" != null ] || die "no $WANT version from factorio.com"
+    ;;
+  *) version=$WANT ;;
+esac
+
+if [ -x "$GAME/bin/x64/factorio" ] && [ -f "$STATE/launch.env" ] \
+  && grep -qx "BUFFERCHEST_INSTALLED_VERSION=$version" "$STATE/launch.env"; then
+  exit 0
+fi
+
+name="factorio-headless_linux_$version.tar.xz"
+digest=$(get https://factorio.com/download/sha256sums/ | awk -v f="$name" '$2 == f { print $1 }')
+[ -n "$digest" ] || die "no checksum for $name"
+kept="$CACHE/$name"
+if [ ! -s "$kept" ] || ! echo "$digest  $kept" | sha256sum -c --status; then
+  say "downloading Factorio $version (headless)"
+  get -o "$kept.part" "https://factorio.com/get-download/$version/headless/linux64"
+  echo "$digest  $kept.part" | sha256sum -c --status || die "$name: the checksum does not match"
+  mv "$kept.part" "$kept"
+fi
+
+say "installing Factorio $version"
+rm -rf "$GAME/bin" "$GAME/data"
+tar -xJf "$kept" -C "$SRV"
+[ -x "$GAME/bin/x64/factorio" ] || die "no bin/x64/factorio in $name"
+printf 'BUFFERCHEST_INSTALLED_VERSION=%s\n' "$version" >"$STATE/launch.env"
