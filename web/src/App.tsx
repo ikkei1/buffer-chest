@@ -456,6 +456,11 @@ function Address(props: { runner: Runner; edge: Edge }) {
         <Show when={props.runner.phase[0]() !== "running"}>
           <p class="muted">{t("server.addressOffline")}</p>
         </Show>
+        <Show when={props.edge.localNames()}>
+          <p class="warn" data-testid="address-local">
+            {t("server.addressLocal")} <a href={to("settings")}>{t("nav.settings")}</a>
+          </p>
+        </Show>
       </Show>
     </section>
   );

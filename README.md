@@ -49,6 +49,28 @@ adds the cross-origin isolation headers its machines need, and loads once more t
 under `/<repository>/`; the build takes that path from Pages (`BUFFERCHEST_BASE`), and `404.html` is the page itself,
 for its own paths. The edge cannot run on GitHub Pages: it needs a host of its own, with TLS for `wss://`.
 
+GitHub Pages also compresses what it serves, byte ranges too, which a disk read as it is read cannot use: the workflow
+publishes the image in parts as well (`web/scripts/image-parts.mjs`), and the service worker answers the image's
+ranges from them.
+
+## Third-party software
+
+Buffer Chest does not include Factorio. Each server downloads Wube Software's own headless server from factorio.com
+when it first starts, checked against factorio.com's SHA-256 list, under [Factorio's terms](https://factorio.com/terms-of-service),
+which allow the free headless server to be run for other players. Factorio is a trademark of Wube Software; Buffer
+Chest is not affiliated with Wube Software.
+
+The disk image the site publishes (`image/`, built by `image/Dockerfile`) is made of Debian 13 ("trixie") packages,
+each under its own license (many under the GNU GPL): the packages and their versions are those `image/Dockerfile`
+installs from Debian at the image's build. Their source code is in Debian's archive: <https://sources.debian.org/>,
+and every version Debian has published at <https://snapshot.debian.org/>. If you cannot find a package's source there,
+open an issue and it will be provided.
+
+The machine's Linux kernel is Tidemark's (`@tidemarksh/linux-x86_64`, GPL-2.0, loaded from the npm package by the
+page), and the page uses Tidemark's SDK (`@tidemarksh/sdk`, MIT or Apache-2.0); their sources are at
+<https://github.com/tidemarksh/tidemark>. The image's scripts and the edge are derived from
+[Shulker](https://github.com/MuNeNiCK/shulker) (MIT or Apache-2.0, Copyright 2026 The Tidemark Authors).
+
 ## License
 
 MIT or Apache-2.0, at your option.

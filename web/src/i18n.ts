@@ -49,6 +49,8 @@ const en = {
   "server.addressHint": "In Factorio: Multiplayer → Connect to address",
   "server.addressLater": "The address is given at the first start.",
   "server.addressOffline": "Players can join once the server is running.",
+  "server.addressLocal":
+    "This edge runs on a computer, so Factorio cannot look this name up. Set the host players type (the edge's address on the network, such as 192.168.1.10) in Settings → Edge:",
   "server.copy": "Copy",
   "server.copied": "Copied",
   "server.players": "Players",
@@ -248,6 +250,8 @@ const ja: Record<Key, string> = {
   "server.addressHint": "Factorio で：マルチプレイ → アドレスに接続",
   "server.addressLater": "アドレスは初回の起動で決まります。",
   "server.addressOffline": "サーバーが稼働中になると参加できます。",
+  "server.addressLocal":
+    "このエッジはコンピューター上で動いているため、Factorio はこの名前を引けません。設定 → エッジで、プレイヤーが入力するホスト（ネットワーク上のエッジのアドレス。例：192.168.1.10）を入れてください：",
   "server.copy": "コピー",
   "server.copied": "コピーしました",
   "server.players": "プレイヤー",

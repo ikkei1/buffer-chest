@@ -818,3 +818,13 @@ select:focus {
 .field input[aria-invalid="true"] {
   border-color: #d0604c;
 }
+
+.warn {
+  color: #f0c47a;
+  font-size: 0.88rem;
+  margin: 8px 0 0;
+}
+
+.warn a {
+  color: var(--accent);
+}

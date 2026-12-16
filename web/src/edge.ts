@@ -106,6 +106,13 @@ export class Edge {
   }
 
   /** The address players type for `name` at `port`. */
+  /** Whether the addresses are names players cannot look up: an edge on a computer (its domain under .localhost)
+   *  with no players' host set. */
+  localNames(): boolean {
+    const d = this.domain[0]();
+    return !PLAYER_HOST && (d === "localhost" || d.endsWith(".localhost"));
+  }
+
   address(name: string, port: number | undefined): string {
     const p = port ? `:${port}` : "";
     return PLAYER_HOST ? `${PLAYER_HOST}${p}` : `${name}.${this.domain[0]() || "…"}${p}`;
