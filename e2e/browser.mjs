@@ -5,6 +5,10 @@
 // e2e/out/saves/stress.zip with its mod). The map is exported from the page; the server stops (no answer at its
 // address), starts again (the same address, answered), and is deleted. Prints `RESULT {...}`.
 //
+// SITE=pages: the built site as GitHub Pages serves it (e2e/pages-server.mjs: under /bufferchest/, no isolation
+// headers, 404.html at other paths) in place of the dev server. The page is opened at a path of its own (the 404 page),
+// isolated by its service worker, and given the edge in its Settings (the build names none); no benchmarks.
+//
 //   node e2e/browser.mjs      (HOLD=1: keep the server running until Ctrl+C, to join it with a real client; HEADED=1:
 //                              show the browser; STRESS=false: no stress benchmark; TICKS: the benchmarks' ticks, 3000;
 //                              CHROME: the browser, Chrome's usual place)
@@ -14,11 +18,14 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { at, root, say, secs, sleep } from "./lib.mjs";
+import { servePages } from "./pages-server.mjs";
 
 const DISTRO = process.env.WSL_DISTRO ?? "Ubuntu-24.04";
 const HTTP = 8787;
 const PORTS = "34200-34209";
 const DEV = 5199;
+const PAGES = process.env.SITE === "pages";
+const BASE = "/bufferchest/";
 const TICKS = Number(process.env.TICKS ?? 3000);
 const out = `${root}e2e/out/browser`;
 const result = {};
@@ -39,28 +46,43 @@ children.push(edge);
 const edgeLog = [];
 edge.stderr.on("data", (d) => edgeLog.push(String(d)));
 
-const vite = spawn("npx", ["vite", "--port", String(DEV), "--strictPort"], {
-  cwd: `${root}web`,
-  shell: true,
-  stdio: ["ignore", "pipe", "pipe"],
-  env: {
-    ...process.env,
-    VITE_BUFFERCHEST_EDGE: `ws://${edgeIp}:${HTTP}`,
-    VITE_BUFFERCHEST_PLAYER_HOST: edgeIp,
-  },
-});
-children.push(vite);
-await new Promise((ok, no) => {
-  const timer = setTimeout(() => no(new Error(`the dev server did not start: ${said.slice(-500)}`)), 60_000);
-  // (its words coloured: the colours taken out first)
-  let said = "";
-  vite.stdout.on("data", (d) => {
-    said += String(d).replace(/\x1b\[[0-9;]*m/g, "");
-    if (/Local:/.test(said)) (clearTimeout(timer), ok());
+let vite;
+let site;
+if (PAGES) {
+  // the site as the workflow builds it (a development build: the page's test hooks), under a path, with no edge named
+  const dist = `${root}e2e/out/site`;
+  execFileSync("npx", ["vite", "build", "--mode", "development", "--outDir", dist, "--emptyOutDir"], {
+    cwd: `${root}web`,
+    shell: true,
+    stdio: "ignore",
+    env: { ...process.env, BUFFERCHEST_BASE: BASE, VITE_BUFFERCHEST_EDGE: "", VITE_BUFFERCHEST_PLAYER_HOST: "" },
   });
-  vite.stderr.on("data", (d) => (said += String(d)));
-});
-say(`the edge at ${edgeIp} (WSL), the dev server at http://localhost:${DEV}/`);
+  site = await servePages({ dir: dist, base: BASE, extra: { "image/": `${root}image/out` }, port: DEV });
+} else {
+  vite = spawn("npx", ["vite", "--port", String(DEV), "--strictPort"], {
+    cwd: `${root}web`,
+    shell: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: {
+      ...process.env,
+      VITE_BUFFERCHEST_EDGE: `ws://${edgeIp}:${HTTP}`,
+      VITE_BUFFERCHEST_PLAYER_HOST: edgeIp,
+    },
+  });
+  children.push(vite);
+  await new Promise((ok, no) => {
+    const timer = setTimeout(() => no(new Error(`the dev server did not start: ${said.slice(-500)}`)), 60_000);
+    // (its words coloured: the colours taken out first)
+    let said = "";
+    vite.stdout.on("data", (d) => {
+      said += String(d).replace(/\x1b\[[0-9;]*m/g, "");
+      if (/Local:/.test(said)) (clearTimeout(timer), ok());
+    });
+    vite.stderr.on("data", (d) => (said += String(d)));
+  });
+}
+const SITE = PAGES ? `http://127.0.0.1:${DEV}${BASE}` : `http://localhost:${DEV}/`;
+say(`the edge at ${edgeIp} (WSL), the ${PAGES ? "Pages-like site" : "dev server"} at ${SITE}`);
 
 /** A Factorio 2.1.25 (build 88022) connection request to `address` (host:port): its answer's length, or null. */
 function knock(address, ms = 10_000) {
@@ -136,7 +158,8 @@ const finish = async () => {
   await browser.close().catch(() => {});
   wsl("pkill -f 'release/bufferchest-[e]dge' || true");
   // (the dev server's tree first: npx and vite under the shell, which kill() alone would leave)
-  if (process.platform === "win32" && vite.pid) {
+  site?.close();
+  if (process.platform === "win32" && vite?.pid) {
     try {
       execFileSync("taskkill", ["/pid", String(vite.pid), "/t", "/f"], { stdio: "ignore" });
     } catch {}
@@ -148,8 +171,30 @@ const finish = async () => {
 process.on("SIGINT", () => void finish());
 
 try {
-  await page.goto(`http://localhost:${DEV}/servers?lang=en`);
-  result.isolated = await page.evaluate(() => crossOriginIsolated);
+  if (PAGES) {
+    // a path of the page's own (the host: its 404 page), loaded again through the service worker
+    await page.goto(`${SITE}guide?lang=en`);
+    for (const t = at(); ; await sleep(500)) {
+      // (the page loads again meanwhile)
+      const ok = await page.evaluate(() => crossOriginIsolated && !!navigator.serviceWorker.controller).catch(() => false);
+      if (ok) break;
+      if (at() - t > 30) throw new Error("the page was not isolated by its service worker in 30 s");
+    }
+    await page.locator(".sections a.on").waitFor({ timeout: 30_000 });
+    result.isolated = await page.evaluate(() => crossOriginIsolated);
+    result.deepLink = await page.locator(".sections a.on").textContent();
+    // the edge, given in Settings (the page loads again)
+    await page.getByRole("link", { name: "Settings" }).click();
+    await page.getByTestId("edge-url").fill(`ws://${edgeIp}:${HTTP}`);
+    await page.getByTestId("player-host").fill(edgeIp);
+    await Promise.all([page.waitForEvent("load"), page.getByTestId("edge-save").click()]);
+    result.settingsPath = new URL(page.url()).pathname;
+    await page.getByRole("link", { name: "Servers" }).click();
+    say(`isolated: ${result.isolated}; opened at the guide (${result.deepLink}); the edge set in Settings`);
+  } else {
+    await page.goto(`${SITE}servers?lang=en`);
+    result.isolated = await page.evaluate(() => crossOriginIsolated);
+  }
   await page.getByTestId("edge").filter({ hasText: "Edge connected" }).waitFor({ timeout: 30_000 });
   // a new server: the latest stable version, Space Age on (the defaults)
   await page.getByTestId("create").first().click();
@@ -190,22 +235,24 @@ try {
 
   // Factorio's benchmark in the tab's machine: the server stopped (the machine stays), then its map
   await page.evaluate(() => window.bufferchest.runners()[0].stopServer());
-  result.bench = { world: await bench("saves/world.zip") };
-  say(`benchmark, the new map: ${JSON.stringify(result.bench.world)}`);
-  if (process.env.STRESS !== "false") {
-    const mods = "/tmp/stress-mods";
-    const mod = `${root}e2e/stress/bc-stress_0.1.0`;
-    await game(`mkdir -p ${mods}/bc-stress_0.1.0`);
-    for (const f of readdirSync(mod)) await writeGuest(`${mods}/bc-stress_0.1.0/${f}`, readFileSync(`${mod}/${f}`));
-    const list = [["base", true], ["elevated-rails", false], ["recycler", false], ["quality", false], ["space-age", false], ["bc-stress", true]];
-    await writeGuest(`${mods}/mod-list.json`, JSON.stringify({ mods: list.map(([name, enabled]) => ({ name, enabled })) }));
-    await writeGuest("/tmp/stress.zip", readFileSync(`${root}e2e/out/saves/stress.zip`));
-    await page.evaluate(() => window.bufferchest.runners()[0].machineForTests.exec("/bin/chmod", ["-R", "a+rwX", "/tmp/stress-mods", "/tmp/stress.zip"]));
-    result.bench.stress = [];
-    for (let i = 0; i < 2; i++) {
-      const b = await bench(`/tmp/stress.zip --mod-directory ${mods}`);
-      result.bench.stress.push(b);
-      say(`benchmark, the stress save (round ${i + 1}): ${JSON.stringify(b)}`);
+  if (!PAGES) {
+    result.bench = { world: await bench("saves/world.zip") };
+    say(`benchmark, the new map: ${JSON.stringify(result.bench.world)}`);
+    if (process.env.STRESS !== "false") {
+      const mods = "/tmp/stress-mods";
+      const mod = `${root}e2e/stress/bc-stress_0.1.0`;
+      await game(`mkdir -p ${mods}/bc-stress_0.1.0`);
+      for (const f of readdirSync(mod)) await writeGuest(`${mods}/bc-stress_0.1.0/${f}`, readFileSync(`${mod}/${f}`));
+      const list = [["base", true], ["elevated-rails", false], ["recycler", false], ["quality", false], ["space-age", false], ["bc-stress", true]];
+      await writeGuest(`${mods}/mod-list.json`, JSON.stringify({ mods: list.map(([name, enabled]) => ({ name, enabled })) }));
+      await writeGuest("/tmp/stress.zip", readFileSync(`${root}e2e/out/saves/stress.zip`));
+      await page.evaluate(() => window.bufferchest.runners()[0].machineForTests.exec("/bin/chmod", ["-R", "a+rwX", "/tmp/stress-mods", "/tmp/stress.zip"]));
+      result.bench.stress = [];
+      for (let i = 0; i < 2; i++) {
+        const b = await bench(`/tmp/stress.zip --mod-directory ${mods}`);
+        result.bench.stress.push(b);
+        say(`benchmark, the stress save (round ${i + 1}): ${JSON.stringify(b)}`);
+      }
     }
   }
 

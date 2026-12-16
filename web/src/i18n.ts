@@ -12,6 +12,8 @@ const en = {
   "notice.testing":
     "Buffer Chest is being tested: servers may run slowly, and things may not work as expected. If something goes wrong, please tell us.",
   "notice.report": "Report an issue",
+  "notice.notIsolated":
+    "This page is not cross-origin isolated, so servers cannot start. Load the page again; if this stays, the browser may block service workers (a private window, or a setting).",
   "edge.on": "Edge connected",
   "edge.off": "Edge not connected",
 
@@ -139,6 +141,15 @@ const en = {
   "prefs.exportKey": "Export key",
   "prefs.importKey": "Import key",
   "prefs.confirmImportKey": "Use this key from now on? Addresses given to the current key will no longer be held by this browser.",
+  "prefs.edge": "Edge",
+  "prefs.edgeHelp":
+    "The relay players come through. This browser uses {edge}. To use your own edge, give its address (wss://, or ws:// for one on this computer).",
+  "prefs.edgeUrl": "Edge address (empty: this site's)",
+  "prefs.playerHost": "Host players type (empty: the edge's names)",
+  "prefs.playerHostNone": "e.g. 192.168.1.10",
+  "prefs.edgeReload": "Saving loads the page again: servers running in this tab stop.",
+  "prefs.edgeSave": "Save and reload",
+  "prefs.edgeReset": "Use this site's",
   "prefs.about": "About",
   "prefs.aboutText":
     "Buffer Chest runs Factorio's own headless server in a small Linux machine in this tab (Tidemark). Factorio is downloaded from factorio.com at the first start. Players reach it through the edge, which only relays.",
@@ -195,6 +206,8 @@ const ja: Record<Key, string> = {
   "notice.testing":
     "Buffer Chest は試験中です。サーバーが遅かったり、思いどおりに動かなかったりすることがあります。困ったことがあれば知らせてください。",
   "notice.report": "問題を知らせる",
+  "notice.notIsolated":
+    "このページはクロスオリジン分離されていないため、サーバーを起動できません。ページを再読み込みしてください。直らない場合は、ブラウザが service worker を止めている可能性があります（プライベートウィンドウや設定）。",
   "edge.on": "エッジに接続中",
   "edge.off": "エッジに未接続",
 
@@ -325,6 +338,15 @@ const ja: Record<Key, string> = {
   "prefs.exportKey": "鍵を書き出す",
   "prefs.importKey": "鍵を読み込む",
   "prefs.confirmImportKey": "これからこの鍵を使いますか？ 今の鍵のアドレスは、このブラウザでは使えなくなります。",
+  "prefs.edge": "エッジ",
+  "prefs.edgeHelp":
+    "プレイヤーが通る中継です。このブラウザは {edge} を使っています。自分のエッジを使うときはそのアドレスを入れてください（wss://。このコンピューター上のものなら ws:// も可）。",
+  "prefs.edgeUrl": "エッジのアドレス（空欄：このサイトのもの）",
+  "prefs.playerHost": "プレイヤーが入力するホスト（空欄：エッジの名前）",
+  "prefs.playerHostNone": "例：192.168.1.10",
+  "prefs.edgeReload": "保存するとページを読み込み直します。このタブで動いているサーバーは止まります。",
+  "prefs.edgeSave": "保存して再読み込み",
+  "prefs.edgeReset": "このサイトのものに戻す",
   "prefs.about": "このサイトについて",
   "prefs.aboutText":
     "Buffer Chest は、このタブの中の小さな Linux マシン（Tidemark）で Factorio 公式のヘッドレスサーバーを動かします。Factorio は初回の起動で factorio.com から取得します。プレイヤーはエッジを通って接続し、エッジは中継するだけです。",

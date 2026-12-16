@@ -1,0 +1,68 @@
+# Buffer Chest's site on GitHub Pages: the disk image (image/, built with Docker) and the page (web/), served together.
+# Set the repository's Pages source to "GitHub Actions". Repository variables (Settings → Secrets and variables →
+# Actions → Variables), all optional:
+#   BUFFERCHEST_EDGE    the edge's address, wss://… (none: an edge on the visitor's own computer, ws://127.0.0.1:8787;
+#                       a visitor can also set one in the page's Settings)
+#   BUFFERCHEST_ISSUES  where problems are reported (none: no link)
+name: Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # (its path: "/<repository>" for a project site, "" for a user's site or a custom domain)
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Disk image
+        run: sh image/build.sh
+
+      - name: Page
+        working-directory: web
+        env:
+          BUFFERCHEST_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_BUFFERCHEST_EDGE: ${{ vars.BUFFERCHEST_EDGE }}
+          VITE_BUFFERCHEST_ISSUES: ${{ vars.BUFFERCHEST_ISSUES }}
+        run: |
+          npm ci
+          npm run check
+          npm run build
+          mkdir -p dist/image
+          cp ../image/out/bufferchest-x86_64.qcow2 dist/image/
+          ls -la dist dist/image
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

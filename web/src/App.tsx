@@ -7,7 +7,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 
-import { IMAGE, ISSUES } from "./config.ts";
+import { BASE, EDGE, EDGE_DEFAULT, EDGE_SET, IMAGE, ISSUES, PLAYER_HOST_SET, edgeUrl, hostOk, setEdge } from "./config.ts";
 import { Edge } from "./edge.ts";
 import { Guide } from "./Guide.tsx";
 import { type Key, LANGS, lang, setLang, t } from "./i18n.ts";
@@ -26,12 +26,16 @@ import {
   saveServer,
 } from "./store.ts";
 
-// The route: /<section> (the History API; the site serves the page at every path).
-const route = () => location.pathname.replace(/^\/+/, "").split("/");
+// The route: <base>/<section> (the History API; the site serves the page at every path: on GitHub Pages, as its
+// 404.html).
+const route = () =>
+  (location.pathname.startsWith(BASE) ? location.pathname.slice(BASE.length) : location.pathname.replace(/^\/+/, "")).split("/");
+/** A section's link. */
+const to = (section: string) => `${BASE}${section}`;
 const [path, setPath] = createSignal(route());
 window.addEventListener("popstate", () => setPath(route()));
-const go = (to: string) => {
-  history.pushState(null, "", `/${to}${location.search}`);
+const go = (section: string) => {
+  history.pushState(null, "", `${to(section)}${location.search}`);
   setPath(route());
 };
 // (the page's own links move within it, without loading it again)
@@ -39,9 +43,9 @@ document.addEventListener("click", (e) => {
   const a = (e.target as Element | null)?.closest?.("a");
   if (!a || a.target || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const url = new URL(a.href, location.href);
-  if (url.origin !== location.origin || url.pathname.startsWith("/image/")) return;
+  if (url.origin !== location.origin || !url.pathname.startsWith(BASE) || url.pathname.startsWith(`${BASE}image/`)) return;
   e.preventDefault();
-  go(url.pathname.replace(/^\/+/, ""));
+  go(url.pathname.slice(BASE.length));
 });
 
 const PRESETS: MapOptions["preset"][] = [
@@ -738,7 +742,7 @@ function ServersPage(props: {
             <button class="btn primary" data-testid="create" onClick={() => props.onCreate()}>
               {t("servers.create")}
             </button>
-            <a class="btn" href="/guide">
+            <a class="btn" href={to("guide")}>
               {t("welcome.guide")}
             </a>
           </div>
@@ -780,6 +784,73 @@ function ServersPage(props: {
   );
 }
 
+/** The edge this browser uses, and the host its players type (empty: the site's own). */
+function EdgeSettings() {
+  const [edgeText, setEdgeText] = createSignal(EDGE_SET ?? "");
+  const [hostText, setHostText] = createSignal(PLAYER_HOST_SET ?? "");
+  const edgeValid = () => !edgeText().trim() || edgeUrl(edgeText()) !== undefined;
+  const hostValid = () => !hostText().trim() || hostOk(hostText());
+  const changed = () => edgeText().trim() !== (EDGE_SET ?? "") || hostText().trim() !== (PLAYER_HOST_SET ?? "");
+  return (
+    <section class="card">
+      <h3>{t("prefs.edge")}</h3>
+      <p class="muted">{t("prefs.edgeHelp", { edge: EDGE })}</p>
+      <div class="fields">
+        <label class="field">
+          <span>{t("prefs.edgeUrl")}</span>
+          <input
+            name="edge"
+            data-testid="edge-url"
+            autocomplete="off"
+            spellcheck={false}
+            placeholder={EDGE_DEFAULT}
+            value={edgeText()}
+            aria-invalid={edgeValid() ? "false" : "true"}
+            onInput={(e) => setEdgeText(e.currentTarget.value)}
+          />
+        </label>
+        <label class="field">
+          <span>{t("prefs.playerHost")}</span>
+          <input
+            name="playerHost"
+            data-testid="player-host"
+            autocomplete="off"
+            spellcheck={false}
+            placeholder={t("prefs.playerHostNone")}
+            value={hostText()}
+            aria-invalid={hostValid() ? "false" : "true"}
+            onInput={(e) => setHostText(e.currentTarget.value)}
+          />
+        </label>
+      </div>
+      <p class="muted">{t("prefs.edgeReload")}</p>
+      <div class="row">
+        <button
+          class="btn primary"
+          data-testid="edge-save"
+          disabled={!edgeValid() || !hostValid() || !changed()}
+          onClick={() => {
+            setEdge(edgeUrl(edgeText()), hostText().trim() || undefined);
+            location.reload();
+          }}
+        >
+          {t("prefs.edgeSave")}
+        </button>
+        <button
+          class="btn"
+          disabled={!EDGE_SET && !PLAYER_HOST_SET}
+          onClick={() => {
+            setEdge(undefined, undefined);
+            location.reload();
+          }}
+        >
+          {t("prefs.edgeReset")}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function SettingsPage() {
   return (
     <div class="prefs">
@@ -796,6 +867,7 @@ function SettingsPage() {
           </For>
         </div>
       </section>
+      <EdgeSettings />
       <section class="card">
         <h3>{t("prefs.key")}</h3>
         <p class="muted">{t("prefs.keyHelp")}</p>
@@ -869,18 +941,18 @@ export function App(props: { edge: Edge; initial: ServerConfig[] }) {
   return (
     <div class="app">
       <header class="top">
-        <a class="brand" href="/servers">
+        <a class="brand" href={to("servers")}>
           <span class="mark" innerHTML={MARK} />
           <span>Buffer Chest</span>
         </a>
         <nav class="sections">
-          <a class={{ on: section() === "servers" }} href="/servers">
+          <a class={{ on: section() === "servers" }} href={to("servers")}>
             {t("nav.servers")}
           </a>
-          <a class={{ on: section() === "guide" }} href="/guide">
+          <a class={{ on: section() === "guide" }} href={to("guide")}>
             {t("nav.guide")}
           </a>
-          <a class={{ on: section() === "settings" }} href="/settings">
+          <a class={{ on: section() === "settings" }} href={to("settings")}>
             {t("nav.settings")}
           </a>
         </nav>
@@ -898,6 +970,11 @@ export function App(props: { edge: Edge; initial: ServerConfig[] }) {
           </For>
         </div>
       </header>
+      <Show when={!crossOriginIsolated}>
+        <div class="notice bad" role="alert">
+          <span>{t("notice.notIsolated")}</span>
+        </div>
+      </Show>
       <div class="notice" role="note">
         <span>{t("notice.testing")}</span>
         <Show when={ISSUES}>

@@ -30,7 +30,24 @@ sh e2e/stress/make-save.sh && node --experimental-wasm-jspi e2e/stress-bench.mjs
 (cd web && npm install && npm run dev)                   # the page, its edge at ws://127.0.0.1:8787 (VITE_BUFFERCHEST_EDGE)
 node --experimental-wasm-jspi e2e/edge.mjs               # the edge end to end (WSL), a server in Node.js behind it
 node e2e/browser.mjs                                     # the page end to end in Chrome: make, run, join, benchmark, stop
+SITE=pages node e2e/browser.mjs                          # ... the built site served as GitHub Pages serves it
 ```
+
+## Publishing on GitHub Pages
+
+`.github/workflows/pages.yml` builds the disk image and the page on every push to `master` and publishes them
+together (the image at `<site>/image/bufferchest-x86_64.qcow2`).
+
+1. In the repository's Settings → Pages, set the source to **GitHub Actions**.
+2. Optionally, in Settings → Secrets and variables → Actions → Variables, set `BUFFERCHEST_EDGE` (the edge, `wss://…`)
+   and `BUFFERCHEST_ISSUES` (where problems are reported). Without an edge, the page uses one on the visitor's own
+   computer (`ws://127.0.0.1:8787`); a visitor can also give another in the page's Settings.
+3. Push to `master`, or run the workflow by hand.
+
+GitHub Pages sends no headers of a site's own, so the page installs a service worker (`web/public/coi-sw.js`) that
+adds the cross-origin isolation headers its machines need, and loads once more through it. A project site is served
+under `/<repository>/`; the build takes that path from Pages (`BUFFERCHEST_BASE`), and `404.html` is the page itself,
+for its own paths. The edge cannot run on GitHub Pages: it needs a host of its own, with TLS for `wss://`.
 
 ## License
 

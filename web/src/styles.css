@@ -789,3 +789,12 @@ select:focus {
     gap: 10px;
   }
 }
+
+.notice.bad {
+  color: #f0c4bd;
+  background: rgba(200, 70, 50, 0.18);
+}
+
+.field input[aria-invalid="true"] {
+  border-color: #d0604c;
+}
